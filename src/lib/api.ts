@@ -133,6 +133,16 @@ export type Advert = {
   alt_text: string;
 };
 
+/** Another publisher's story ("Around the web"): headline and link only. */
+export type ExternalHeadline = {
+  title: string;
+  description: string;
+  source_name: string;
+  url: string;
+  image_url: string;
+  published_at: string;
+};
+
 export type FrontPage = {
   as_of: string;
   sample: boolean;
@@ -143,6 +153,7 @@ export type FrontPage = {
   commentary: ArticleCard[];
   explainers: ArticleCard[];
   ads: Record<Advert["placement"], Advert | null>;
+  headlines: ExternalHeadline[];
 };
 
 export type ArticlePage = {

@@ -26,8 +26,7 @@ const COLUMNS = [
     title: "Read",
     links: [
       { href: "/insights", label: "News & insights" },
-      { href: "/insights/section/currencies", label: "Currencies" },
-      { href: "/insights/section/remittance", label: "Money transfers" },
+      { href: "/insights#markets", label: "Currency markets" },
     ],
   },
   {

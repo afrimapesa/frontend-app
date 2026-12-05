@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { AdSlot } from "@/components/news/ad-slot";
+import { AroundTheWeb } from "@/components/news/around-the-web";
 import { MarketsBand } from "@/components/news/markets-band";
 import { NewsMotion } from "@/components/news/news-motion";
 import {
@@ -15,7 +16,12 @@ import {
   SectionHeading,
   TextStory,
 } from "@/components/news/stories";
-import { api, type ArticleCard, type FrontPage } from "@/lib/api";
+import {
+  api,
+  type ArticleCard,
+  type FrontPage,
+  type FxMovers,
+} from "@/lib/api";
 import { articleHref, longDate, sectionHref, SECTIONS } from "@/lib/news";
 
 export const metadata = {
@@ -49,12 +55,25 @@ async function Front() {
       </p>
     );
   }
+  // No articles of our own yet: lead with real headlines from other publishers.
   if (!front.lead) {
     return (
-      <div className={`${CONTAINER} pb-20`}>
-        <Masthead asOf={front.as_of} />
-        <p className="mt-8 text-lg text-muted">No stories published yet.</p>
-      </div>
+      <NewsMotion className="flex flex-col gap-12 pb-4 sm:gap-16">
+        <div className={`${CONTAINER} flex flex-col gap-6`}>
+          <Masthead asOf={front.as_of} showSections={false} />
+          <AdSlot placement="leaderboard" ad={front.ads.leaderboard} />
+          {front.headlines.length > 0 ? (
+            <AroundTheWeb
+              headlines={front.headlines}
+              asOf={front.as_of}
+              featured
+            />
+          ) : (
+            <p className="text-lg text-muted">No news yet. Check back soon.</p>
+          )}
+        </div>
+        <MarketsSection front={front} movers={movers} />
+      </NewsMotion>
     );
   }
 
@@ -91,37 +110,12 @@ async function Front() {
         </div>
       </div>
 
-      {/* Markets band */}
-      <section
-        aria-labelledby="markets-heading"
-        className={`${CONTAINER} flex flex-col gap-5`}
-        data-reveal
-      >
-        <SectionHeading
-          id="markets-heading"
-          title="Markets"
-          href={sectionHref("markets")}
-        >
-          African currencies against the US dollar
-        </SectionHeading>
-        <div className="grid gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-9">
-            {movers ? (
-              <MarketsBand data={movers} />
-            ) : (
-              <p className="rounded-xl border border-line bg-surface p-6 text-muted">
-                Currency data is unavailable right now.
-              </p>
-            )}
-          </div>
-          <div className="flex flex-col gap-8 lg:col-span-3">
-            <AdSlot placement="rail" ad={front.ads.rail} />
-            {front.explainers.length > 0 && (
-              <NumberedList title="Explained" articles={front.explainers} />
-            )}
-          </div>
-        </div>
-      </section>
+      <MarketsSection front={front} movers={movers} />
+
+      {/* Other publishers' headlines (links out) */}
+      <div className={CONTAINER}>
+        <AroundTheWeb headlines={front.headlines ?? []} asOf={asOf} />
+      </div>
 
       {/* Sections */}
       <div
@@ -139,7 +133,13 @@ async function Front() {
   );
 }
 
-function Masthead({ asOf }: { asOf: string }) {
+function Masthead({
+  asOf,
+  showSections = true,
+}: {
+  asOf: string;
+  showSections?: boolean;
+}) {
   return (
     <header className="flex flex-col gap-4" data-rise>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1 border-b-2 border-ink pb-3">
@@ -150,24 +150,26 @@ function Masthead({ asOf }: { asOf: string }) {
           <time dateTime={asOf}>{longDate(asOf)}</time>
         </p>
       </div>
-      <nav
-        aria-label="Sections"
-        className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]"
-      >
-        <ul className="flex items-center gap-2 whitespace-nowrap">
-          <li className="mr-1 text-sm font-medium text-muted">Sections</li>
-          {SECTIONS.map((s) => (
-            <li key={s.key}>
-              <Link
-                href={sectionHref(s.key)}
-                className="block rounded-md bg-surface px-3.5 py-2 text-sm font-semibold text-accent-text transition-colors hover:bg-ink hover:text-paper"
-              >
-                {s.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {showSections && (
+        <nav
+          aria-label="Sections"
+          className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]"
+        >
+          <ul className="flex items-center gap-2 whitespace-nowrap">
+            <li className="mr-1 text-sm font-medium text-muted">Sections</li>
+            {SECTIONS.map((s) => (
+              <li key={s.key}>
+                <Link
+                  href={sectionHref(s.key)}
+                  className="block rounded-md bg-surface px-3.5 py-2 text-sm font-semibold text-accent-text transition-colors hover:bg-ink hover:text-paper"
+                >
+                  {s.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
     </header>
   );
 }
@@ -268,5 +270,48 @@ function FrontSkeleton() {
         <div className="h-[32rem] animate-pulse rounded-xl bg-surface lg:col-span-3" />
       </div>
     </div>
+  );
+}
+
+function MarketsSection({
+  front,
+  movers,
+}: {
+  front: FrontPage;
+  movers: FxMovers | null;
+}) {
+  return (
+    <section
+      id="markets"
+      aria-labelledby="markets-heading"
+      className={`${CONTAINER} flex scroll-mt-6 flex-col gap-5`}
+      data-reveal
+    >
+      <SectionHeading
+        id="markets-heading"
+        title="Markets"
+        // The section page lists our own articles; link to it only once there are some.
+        href={front.lead ? sectionHref("markets") : undefined}
+      >
+        African currencies against the US dollar
+      </SectionHeading>
+      <div className="grid gap-8 lg:grid-cols-12">
+        <div className="lg:col-span-9">
+          {movers ? (
+            <MarketsBand data={movers} />
+          ) : (
+            <p className="rounded-xl border border-line bg-surface p-6 text-muted">
+              Currency data is unavailable right now.
+            </p>
+          )}
+        </div>
+        <div className="flex flex-col gap-8 lg:col-span-3">
+          <AdSlot placement="rail" ad={front.ads.rail} />
+          {front.explainers.length > 0 && (
+            <NumberedList title="Explained" articles={front.explainers} />
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
